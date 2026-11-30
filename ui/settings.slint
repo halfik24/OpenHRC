@@ -1,0 +1,296 @@
+// Окно настроек OpenHRC
+// Тёмная инструментальная панель: одна нейтральная шкала, один акцент,
+// моно-плашки для сочетаний клавиш.
+
+import { ListView, ComboBox, CheckBox, Palette } from "std-widgets.slint";
+
+export struct PresetRow {
+    idx: int,
+    hotkey: string,
+    monitor: string,
+    mode: string,
+    toggle: bool,
+    pending: bool,
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: 5px;
+    border-width: root.primary ? 0 : 1px;
+    border-color: #2a2a2e;
+    background: root.primary
+        ? (touch.has-hover ? #b5ddff : #94cafa)
+        : (touch.has-hover ? #232326 : #18181b);
+
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px;
+        Text {
+            text: root.text;
+            font-family: "Segoe UI";
+            font-size: 13px;
+            font-weight: 500;
+            color: root.primary ? #101012 : #ededed;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Keycap inherits Rectangle {
+    in property <string> text;
+    height: 24px;
+    border-radius: 6px;
+    background: #242427;
+    border-width: 1px;
+    border-color: #34343a;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        VerticalLayout {
+            Text {
+                text: root.text;
+                font-family: "Consolas";
+                font-size: 13px;
+                color: #ededed;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component FieldLabel inherits Text { width: 58px;
+    font-size: 12px;
+    color: #b6b9c1;
+    vertical-alignment: center;
+}
+
+export component SettingsWindow inherits Window {
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    title: "OpenHRC";
+    min-width: 680px;
+    min-height: 310px;
+    preferred-width: 720px;
+    preferred-height: 325px;
+    background: #101012;
+    icon: @image-url("../assets/app-icon.png");
+    default-font-family: "Segoe UI";
+
+    in property <[PresetRow]> presets;
+    in property <[string]> monitors;
+    in property <[string]> modes;
+    in property <[string]> edit-hotkey-parts;
+    in property <string> status: "";
+    in property <string> hotkey-status: "";
+    in property <bool> hotkey-ok: true;
+    in-out property <bool> enabled;
+    in-out property <bool> autostart;
+    in property <string> reload-hotkey;
+    in-out property <int> selected: -1;
+    in-out property <string> edit-hotkey;
+    in-out property <int> edit-monitor: 0;
+    in-out property <int> edit-mode: 0;
+    in-out property <bool> edit-toggle: false;
+    // true, пока идёт запись сочетания с клавиатуры
+    in-out property <bool> capturing: false;
+
+    callback row-selected(int);
+    callback add-preset();
+    callback delete-preset(int);
+    callback save-preset();
+    callback apply-preset(int);
+    callback monitor-changed(int);
+    callback check-hotkey();
+    callback start-capture();
+    callback toggle-enabled(bool);
+    callback toggle-autostart(bool);
+    callback reload-config();
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 16px;
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                width: 225px;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    Text {
+                        text: "Пресеты";
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: #ededed;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    ActionButton { text: "Добавить"; clicked => { root.add-preset(); } }
+                }
+
+                if root.presets.length == 0: Text {
+                    text: "Добавьте пресет для нужного режима экрана.";
+                    font-size: 12px;
+                    color: #a1a1a6;
+                    wrap: word-wrap;
+                }
+
+                ListView {
+                    vertical-stretch: 1;
+                    for row in root.presets: Rectangle {
+                        height: 58px;
+                        Rectangle {
+                            height: parent.height - 4px;
+                            border-radius: 5px;
+                            background: root.selected == row.idx ? #253443 : row-touch.has-hover ? #222629 : #191b1d;
+                            VerticalLayout {
+                                padding-left: 10px;
+                                padding-right: 8px;
+                                alignment: center;
+                                spacing: 3px;
+                                Text { text: row.mode; font-size: 14px; font-weight: 600; color: #f3f5f6; overflow: elide; }
+                                Text {
+                                    text: (row.hotkey == "" ? "Без хоткея" : row.hotkey) + "  ·  " + row.monitor;
+                                    font-size: 12px; color: #c2cbd2; overflow: elide;
+                                }
+                            }
+                            row-touch := TouchArea { clicked => { root.selected = row.idx; root.row-selected(row.idx); } }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { width: 1px; background: #2a2a2e; }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+
+                Text {
+                    height: 30px;
+                    text: root.selected >= 0 ? "Настройка пресета" : "Новый пресет";
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: #ededed;
+                    vertical-alignment: center;
+                }
+
+                GridLayout {
+                    spacing: 8px;
+
+                    Row {
+                        FieldLabel { text: "Клавиши"; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                border-radius: 5px;
+                                border-width: 1px;
+                                border-color: root.capturing || capture-touch.has-hover ? #8eb6f0 : #34343a;
+                                background: root.capturing ? #233044 : #18181b;
+
+                                Text {
+                                    x: 9px; width: parent.width - 18px; height: parent.height;
+                                    text: root.capturing ? "Нажмите сочетание…" : root.edit-hotkey == "" ? "Записать сочетание" : root.edit-hotkey;
+                                    vertical-alignment: center; overflow: elide;
+                                    font-family: "Segoe UI"; font-size: 14px; color: #e4edf5;
+                                }
+                                capture-touch := TouchArea {
+                                    clicked => { root.start-capture(); }
+                                }
+                            }
+                            ActionButton { text: "Проверить"; clicked => { root.check-hotkey(); } }
+                        }
+                    }
+
+                    Text {
+                        row: 1;
+                        col: 1;
+                        height: root.hotkey-status == "" ? 0px : 34px;
+                        text: root.hotkey-status;
+                        font-size: 12px;
+                        color: root.hotkey-ok ? #b6b9c1 : #ffb4ab;
+                        wrap: word-wrap;
+                    }
+
+                    FieldLabel { row: 2; col: 0; text: "Монитор"; }
+                    ComboBox {
+                        row: 2; col: 1;
+                        min-width: 0px;
+                        model: root.monitors;
+                        current-index <=> root.edit-monitor;
+                        changed current-index => { root.monitor-changed(self.current-index); }
+                    }
+
+                    FieldLabel { row: 3; col: 0; text: "Режим"; }
+                    ComboBox {
+                        row: 3; col: 1;
+                        min-width: 0px;
+                        model: root.modes;
+                        current-index <=> root.edit-mode;
+                    }
+
+                    CheckBox {
+                        row: 4;
+                        col: 1;
+                        text: "Возврат по повторному нажатию";
+                        checked <=> root.edit-toggle;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.selected >= 0 && root.selected < root.presets.length: ActionButton { text: root.presets[root.selected].pending ? "Вернуть" : "Применить"; clicked => { root.apply-preset(root.selected); } }
+                    if root.selected >= 0: ActionButton {
+                        text: "Удалить";
+                        clicked => { root.delete-preset(root.selected); }
+                    }
+                    ActionButton {
+                        text: "Сохранить";
+                        primary: true;
+                        clicked => { root.save-preset(); }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+
+        Rectangle { height: 1px; background: #2a2a2e; }
+
+        HorizontalLayout {
+            spacing: 12px;
+            CheckBox {
+                text: "Горячие клавиши";
+                checked <=> root.enabled;
+                toggled => { root.toggle-enabled(self.checked); }
+            }
+            CheckBox {
+                text: "Автозапуск";
+                checked <=> root.autostart;
+                toggled => { root.toggle-autostart(self.checked); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.reload-hotkey != "": Keycap { text: root.reload-hotkey; }
+            ActionButton { text: "Обновить из файла"; clicked => { root.reload-config(); } }
+        }
+
+        if root.status != "": Text {
+            min-height: 18px;
+            text: root.status;
+            font-size: 12px;
+            color: #b6b9c1;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+    }
+}

@@ -105,6 +105,14 @@ The resulting executable:
 target/release/openhrc.exe
 ```
 
+> If the project path contains non-ASCII characters (for example Cyrillic),
+> the MinGW linker may fail to find object files. Build into an ASCII path:
+>
+> ```sh
+> set CARGO_TARGET_DIR=C:\temp\openhrc-target
+> cargo build --release
+> ```
+
 </details>
 
 <details>
@@ -114,7 +122,9 @@ When launched without arguments, OpenHRC minimizes
 to the system tray.
 
 The settings window can be opened through the tray
-context menu or by double-clicking the tray icon.
+context menu or by double-clicking the tray icon. Closing the window
+(X / Alt+F4) only hides it: the tray icon stays and the hotkeys keep
+working. Use "Exit" in the tray menu to quit the application.
 
 The configuration file is automatically created
 on the first launch:
