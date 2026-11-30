@@ -14,6 +14,9 @@
   <img src="https://img.shields.io/badge/GUI-Slint-555555?style=flat-square" alt="GUI">
   <img src="https://img.shields.io/badge/License-GPL--3.0-555555?style=flat-square" alt="License">
 </p>
+<p align="center">
+  <b>Русский</b> | <a href="README_EN.md">English</a>
+</p>
 
 **Open Hotkey Resolution Changer**
 
